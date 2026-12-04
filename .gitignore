@@ -10,3 +10,10 @@ results/
 .venv/
 __pycache__/
 *.pyc
+
+# Packaging
+build/
+dist/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/

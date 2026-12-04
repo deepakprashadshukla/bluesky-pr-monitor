@@ -1,0 +1,27 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.deepakprashadshukla/bluesky-pr-monitor",
+  "title": "Bluesky PR Monitor",
+  "description": "Read-only Bluesky journalist and podcast request discovery with email-only filtering.",
+  "version": "0.1.0",
+  "repository": {
+    "url": "https://github.com/deepakprashadshukla/bluesky-pr-monitor",
+    "source": "github"
+  },
+  "packages": [
+    {
+      "registryType": "pypi",
+      "identifier": "bluesky-pr-monitor",
+      "version": "0.1.0",
+      "transport": {
+        "type": "stdio"
+      },
+      "packageArguments": [
+        {
+          "type": "positional",
+          "value": "--mcp"
+        }
+      ]
+    }
+  ]
+}

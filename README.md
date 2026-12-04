@@ -1,10 +1,35 @@
 # Bluesky PR Monitor
 
+<!-- mcp-name: io.github.deepakprashadshukla/bluesky-pr-monitor -->
+
 **Find the conversations worth answering. Bring your own topics, problems and prompts.**
 
-A small open-source, read-only toolkit for PR professionals, founders, researchers and anyone looking for public requests for expertise, podcast guests, editorial opportunities or recurring customer problems on Bluesky.
+[![CI](https://github.com/deepakprashadshukla/bluesky-pr-monitor/actions/workflows/tests.yml/badge.svg)](https://github.com/deepakprashadshukla/bluesky-pr-monitor/actions/workflows/tests.yml) [![MIT licence](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE) [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](pyproject.toml)
 
-No mandatory AI subscription. No paid search provider. No automatic replies, DMs, follows or email. Search results are leads for human review, not verified editorial opportunities.
+Read-only Bluesky discovery for developers, AI agents, PR teams and researchers. Find journalist requests, podcast invitations and conversations; optionally keep only explicit email reply invitations. No automatic messages, no paid search service and no credentials required for selected public feeds.
+
+[Quick start](#quick-start) · [MCP configuration](docs/MCP.md) · [Live tests](LIVE_VERIFICATION.md) · [Prompt examples](PROMPTS.md) · [Changelog](CHANGELOG.md) · [Issues](https://github.com/deepakprashadshukla/bluesky-pr-monitor/issues)
+
+> **Coverage matters:** public feeds cover selected accounts. Jetstream provides a bounded live sample. Indexed historical keyword search may require your own authorised Bluesky account. This is discovery, not verified editorial opportunities or a contact database.
+
+## Install from GitHub
+
+Python 3.10+ and Git. The packaged version includes the MCP SDK; the original `python monitor.py` CLI still uses only the standard library unless you enable streaming.
+
+```bash
+python -m pip install "git+https://github.com/deepakprashadshukla/bluesky-pr-monitor.git"
+bluesky-pr-monitor --demo
+bluesky-pr-monitor --source feeds --query '#journorequest' --hours 48
+bluesky-pr-monitor --source feeds --query '#journorequest' --email-only --hours 72
+```
+
+With uv installed:
+
+```bash
+uvx --from "git+https://github.com/deepakprashadshukla/bluesky-pr-monitor.git" bluesky-pr-monitor --demo
+```
+
+The packaged MCP server can be launched as `bluesky-pr-monitor-mcp` or `bluesky-pr-monitor --mcp`. The package is not yet listed on PyPI or the official MCP Registry; use the GitHub installation source above.
 
 ## Which source actually works?
 
@@ -135,3 +160,7 @@ MCP example: call `search_opportunities` with `email_only: true`, `mode: "pr"`, 
 
 The filter uses ordinary local pattern matching, not paid email discovery or an AI model. It only returns a syntactically valid, unambiguous email address printed alongside an editorial response invitation in a retrieved post. It does not collect profile emails, guess addresses, follow links to harvest contact information, check mailboxes, or send messages. It excludes common paid, closed, recruitment, and opt-out language. It may miss unusual wording, obfuscated addresses or addresses in a follow-up thread. Use the original post to verify the exact brief, date, permission, professional identity and appropriate reply route. A match does **not** prove deliverability or eligibility. If zero matches are returned with a successful transport status, no qualifying email invitations were found in that bounded scan.
 
+
+## Maintainer
+
+[Deepak Prashad Shukla](https://github.com/deepakprashadshukla), founder of Pearl Lemon Group. Contributions are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md).

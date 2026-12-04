@@ -35,3 +35,7 @@ Actual counts will vary. A zero-match live sample is not a failure if events wer
 The public Python client's authenticated indexed-search branch has mocked authentication-fallback coverage but has not been tested end-to-end using a real user's credentials in this public release. The restricted anonymous search endpoint is **not** presented as working. Users who require indexed historical search must use their own authorized Bluesky account and validate its connection.
 
 No public test posted, replied, messaged, or used a paid search API. No raw search results or private credentials are published here.
+
+## Email-only mode — 4 December 2026
+
+The revised CLI at `1083feb1003bcf042eb1a30bb60e987939450d3b` was tested without credentials: 12 offline tests passed. Standard feeds returned 17 matches before filtering and zero explicit email invitations. A bounded source test returned two qualifying syntactic matches and no errors. An initial MCP test with its default page depth returned zero matches; the MCP adapter was updated in `b37182d676a80719fc4b6dbddeae27809d4bca7b` to expose bounded pagination. A real stdio tool call with 50 results and two pages then returned both invitations with zero errors. No addresses are published here. These tests establish transport and filtering behaviour, not deliverability or eligibility.

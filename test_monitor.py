@@ -1,7 +1,7 @@
 import datetime as dt
 import unittest
 from unittest.mock import patch
-from monitor import Client, SearchError, build_queries, scan, demo, UTC, matches_query, public_feeds, invited_email
+from bluesky_pr_monitor.core import Client, SearchError, build_queries, scan, demo, UTC, matches_query, public_feeds, invited_email
 
 NOW = dt.datetime(2026, 12, 4, 7, 0, tzinfo=UTC)
 
@@ -34,7 +34,7 @@ class MonitorTests(unittest.TestCase):
     def test_auth_fallback(self):
         c = Client()
         c.identifier, c.password = "test.invalid", "synthetic-test-only"
-        with patch("monitor.request", side_effect=[SearchError(403), {"accessJwt":"test-token"}, {"posts":[]}]) as req:
+        with patch("bluesky_pr_monitor.core.request", side_effect=[SearchError(403), {"accessJwt":"test-token"}, {"posts":[]}]) as req:
             self.assertEqual(c.search({"q":"test"}), {"posts":[]})
             self.assertEqual(req.call_count, 3)
             self.assertTrue(req.call_args.kwargs["proxy"])
@@ -46,7 +46,7 @@ class MonitorTests(unittest.TestCase):
         unrelated["author"]["did"] = "did:plc:other"
         responses = [{"did":"did:plc:example","handle":"example.invalid"},
                      {"feed":[{"post":post("fresh",2)},{"post":post("stale",72)},{"post":unrelated}]}]
-        with patch("monitor.request",side_effect=responses):
+        with patch("bluesky_pr_monitor.core.request",side_effect=responses):
             r=public_feeds(queries=["#journorequest"],actors=["example.invalid"],now=NOW)
         self.assertEqual(r["source"],"public_feeds")
         self.assertEqual(r["count"],1)

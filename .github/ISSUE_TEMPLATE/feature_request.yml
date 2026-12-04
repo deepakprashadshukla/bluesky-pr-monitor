@@ -1,0 +1,15 @@
+name: Feature request
+description: Suggest an improvement for read-only discovery
+title: "[Feature] "
+body:
+  - type: textarea
+    id: usecase
+    attributes:
+      label: What problem are you trying to solve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed improvement
+      description: Respect read-only scope, consent, data minimisation and official API limits.
