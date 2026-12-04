@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.1 — development
+## 0.1.1 — GitHub alpha release
 
 - Local Markdown review reports alongside default JSON.
 - Detect edited requests using hashed post content; migrate old state files without retaining post bodies.

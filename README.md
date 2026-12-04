@@ -14,10 +14,10 @@ Read-only Bluesky discovery for developers, AI agents, PR teams and researchers.
 
 ## Install from GitHub
 
-Python 3.10+ and Git. The commands below pin the tested GitHub v0.1.0 release; main contains the next development version. The packaged version includes the MCP SDK; the original `python monitor.py` CLI still uses only the standard library unless you enable streaming.
+Python 3.10+ and Git. The commands below pin the GitHub [v0.1.1 alpha release](https://github.com/deepakprashadshukla/bluesky-pr-monitor/releases/tag/v0.1.1), verified by the package and regression CI workflow. The packaged version includes the MCP SDK; the original `python monitor.py` CLI still uses only the standard library unless you enable streaming.
 
 ```bash
-python -m pip install "git+https://github.com/deepakprashadshukla/bluesky-pr-monitor.git@v0.1.0"
+python -m pip install "git+https://github.com/deepakprashadshukla/bluesky-pr-monitor.git@v0.1.1"
 bluesky-pr-monitor --demo
 bluesky-pr-monitor --source feeds --query '#journorequest' --hours 48
 bluesky-pr-monitor --source feeds --query '#journorequest' --email-only --hours 72
@@ -26,7 +26,7 @@ bluesky-pr-monitor --source feeds --query '#journorequest' --email-only --hours 
 With uv installed:
 
 ```bash
-uvx --from "git+https://github.com/deepakprashadshukla/bluesky-pr-monitor.git@v0.1.0" bluesky-pr-monitor --demo
+uvx --from "git+https://github.com/deepakprashadshukla/bluesky-pr-monitor.git@v0.1.1" bluesky-pr-monitor --demo
 ```
 
 The packaged MCP server can be launched as `bluesky-pr-monitor-mcp` or `bluesky-pr-monitor --mcp`. The package is not yet listed on PyPI or the official MCP Registry; use the GitHub installation source above.
@@ -104,7 +104,7 @@ Without credentials the CLI reports the restriction rather than trying to circum
 python monitor.py --config config.json --watch 30 --state .monitor-state.json
 ```
 
-Run this on your own computer or hosted machine. Each cycle emits a JSON report to stdout; repeated results are suppressed using the local state file. The state retains post IDs for seven days; use a separate state file for each unrelated monitoring configuration and a single writer per state file. The development version on main additionally detects edited posts using content hashes. Stop with Ctrl-C. No background process is started automatically.
+Run this on your own computer or hosted machine. Each cycle emits a JSON report to stdout; repeated results are suppressed using the local state file. The state retains post IDs for seven days; use a separate state file for each unrelated monitoring configuration and a single writer per state file. Version 0.1.1 additionally detects edited posts using content hashes. Stop with Ctrl-C. No background process is started automatically.
 
 Hosting and AI inference, if you opt into them, may cost money. The toolkit itself needs neither a paid API nor an AI model.
 
@@ -165,6 +165,6 @@ The filter uses ordinary local pattern matching, not paid email discovery or an 
 
 [Deepak Prashad Shukla](https://github.com/deepakprashadshukla), founder of Pearl Lemon Group. Contributions are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md).
 
-## New in development (0.1.1)
+## New in 0.1.1
 
-The main branch adds `--format markdown` for local, source-linked review reports; edited-request detection, hash-only state records and validation of configuration keys. JSON remains the default. To try the development version, clone main and use `python monitor.py --demo --format markdown`. These reports are unverified discovery results. Keep outputs private and do not publish raw contact information. The tagged v0.1.0 release remains the reproducible installation option until a later release is verified.
+Version 0.1.1 adds `--format markdown` for local, source-linked review reports; edited-request detection, hash-only state records and validation of configuration keys. JSON remains the default. Try `bluesky-pr-monitor --demo --format markdown` with the tagged package. These reports are unverified discovery results. Keep outputs private and do not publish raw contact information. The [v0.1.1 release](https://github.com/deepakprashadshukla/bluesky-pr-monitor/releases/tag/v0.1.1) passed Python 3.10 and 3.13 CI, including package build and installed CLI checks. Earlier live transport and MCP verification remains documented separately.

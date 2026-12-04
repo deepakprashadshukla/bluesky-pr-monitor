@@ -3,7 +3,7 @@
 Install the package in its own virtual environment from GitHub, then use the executable's absolute path in your MCP client's local stdio server configuration.
 
 ```bash
-python -m pip install "git+https://github.com/deepakprashadshukla/bluesky-pr-monitor.git"
+python -m pip install "git+https://github.com/deepakprashadshukla/bluesky-pr-monitor.git@v0.1.1"
 bluesky-pr-monitor --demo
 ```
 
@@ -27,7 +27,7 @@ For clients that can launch `uvx`:
   "mcpServers": {
     "bluesky-pr-monitor": {
       "command": "uvx",
-      "args": ["--from", "git+https://github.com/deepakprashadshukla/bluesky-pr-monitor.git", "bluesky-pr-monitor", "--mcp"]
+      "args": ["--from", "git+https://github.com/deepakprashadshukla/bluesky-pr-monitor.git@v0.1.1", "bluesky-pr-monitor", "--mcp"]
     }
   }
 }
