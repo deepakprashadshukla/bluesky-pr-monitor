@@ -18,5 +18,6 @@
     "mediamatchmaker.bsky.social",
     "pitchandshoutpr.bsky.social"
   ],
-  "seconds": 20
+  "seconds": 20,
+  "email_only": false
 }

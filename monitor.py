@@ -240,7 +240,7 @@ def public_feeds(topics=(), queries=(), mode="pr", hours=48, limit=20, pages=1,
     return public_report(now,mode,"public_feeds",requested,found,stats,errors,
                          coverage="recent posts from selected source accounts only; not network-wide search")
 
-def public_stream(topics=(), queries=(), mode="pr", hours=48, seconds=20, now=None):
+def public_stream(topics=(), queries=(), mode="pr", hours=48, seconds=20, now=None, email_only=False):
     """Bounded public Jetstream live sample, not a historical search."""
     now=now or iso_now()
     requested=build_queries(topics,queries,mode)
@@ -275,7 +275,7 @@ def public_stream(topics=(), queries=(), mode="pr", hours=48, seconds=20, now=No
                 record=commit.get("record") or {}
                 text=str(record.get("text") or "")
                 hit=next((q for q in requested if matches_query(text,q)),None)
-                if not hit:
+                if not hit or (email_only and not invited_email(text)):
                     found.pop(uri,None)
                     continue
                 p={"uri":uri,"author":{"did":did,"handle":did},"record":record}
@@ -288,18 +288,85 @@ def public_stream(topics=(), queries=(), mode="pr", hours=48, seconds=20, now=No
     return public_report(now,mode,"public_stream",requested,found,stats,errors,
                          coverage="bounded live sample, not historical search; verify original posts and moderation",events_seen=events)
 
+
+# Conservative, local filter for a reply address explicitly published in a
+# current editorial request. This is not a contact-harvesting feature.
+EMAIL_ADDRESS = re.compile(r"(?<![\w.@])(?:[A-Z0-9](?:[A-Z0-9._%+-]{0,62}[A-Z0-9])?)@(?:[A-Z0-9](?:[A-Z0-9-]{0,61}[A-Z0-9])?\.)+[A-Z]{2,63}\b", re.I)
+EMAIL_EDITORIAL = re.compile(r"#(?:journo|journalist|media|pr)request\b|\b(?:journalist|reporter|editor|article|feature|publication|newsroom|interview|podcast|case study hunt|call for pitches|radio show)\b", re.I)
+EMAIL_REQUEST = re.compile(r"#(?:journo|journalist|media|pr)request\b|\b(?:seeking|looking for|looking to (?:speak|talk|interview)|wanted|want to (?:speak|hear|interview)|would like to (?:hear|speak|interview)|need (?:a|an|some)|call for pitches|guest submissions|case study hunt)\b", re.I)
+EMAIL_EXCLUDE = re.compile(r"\b(?:do not email|don't email|no emails?|no email pitches|not accepting|no longer accepting|deadline passed|request closed|sources found|already filled|paid placements?|sponsored posts?|we.re hiring|job vacancies|sign up|subscribe|unsubscribe|newsletter signup|advertis(?:e|ing) with us|buy backlinks)\b", re.I)
+EMAIL_ROUTE_BEFORE = re.compile(r"(?:\b(?:e-?mail|my e-?mail(?: address)?(?: is)?|via e-?mail|by e-?mail|contact|reach (?:me|us)|write to|send (?:your |us |me )?(?:pitches|responses|ideas|quotes|submissions|details|information|questions|story ideas)(?: to)?|pitches (?:to|via)|responses (?:to|via)|submissions (?:to|via))\b)[\s:=<(\-–—]*(?:me|us|at|to|is|via|on|here|directly|please|pls)?[\s:=<(\-–—]*(?:at|to|is)?[\s:=<(\-–—]*$", re.I)
+
+def invited_email(text):
+    """Return one unambiguous explicitly invited editorial reply address, or None.
+
+    Only match an address printed in the post alongside an invitation.
+    Never infer a mailbox from a name, profile, domain, or other public data.
+    An address is not proof of deliverability, identity or permission beyond
+    the specific request. No contact collection from unrelated posts.
+    """
+    text = str(text or "")
+    if not EMAIL_EDITORIAL.search(text) or not EMAIL_REQUEST.search(text) or EMAIL_EXCLUDE.search(text) or NOISE.search(text):
+        return None
+    addresses = []
+    for m in EMAIL_ADDRESS.finditer(text):
+        address = m.group()
+        local = address.split("@", 1)[0]
+        if ".." in local:
+            continue
+        preceding = text[max(0, m.start()-100):m.start()]
+        if EMAIL_ROUTE_BEFORE.search(preceding) or re.search(r"\b(?:give me an e-?mail|e-?mail me|send me an e-?mail|drop me an e-?mail)\b[^.!?]{0,85}$", preceding, re.I):
+            addresses.append(address)
+    unique = {a.casefold(): a for a in addresses}
+    # Multiple advertised addresses are ambiguous; inspect manually.
+    return next(iter(unique.values())) if len(unique) == 1 else None
+
+def email_result(report):
+    """Keep only email-invited requests; preserve transport status and coverage."""
+    original = report.get("posts", [])
+    kept = []
+    for row in original:
+        email = invited_email(row.get("text"))
+        if email:
+            kept.append({**row, "reply_email": email,
+                         "route_hint": "email explicitly invited in original post; verify current request, recipient and eligibility before replying",
+                         "contact_status": "public_invitation_unverified"})
+    report["email_only"] = True
+    report["before_email_filter"] = len(original)
+    report["posts"], report["count"] = kept, len(kept)
+    return report
+
+def email_search_queries(topics, source):
+    """Use cheap query narrowing before exact post-level filtering."""
+    base = ["#journorequest email", '"journalist" "email"', '"send pitches" email', '"podcast guests" email']
+    if source != "search":
+        base = ["#journorequest", "#journalistrequest", "journalist", "podcast", '"call for pitches"']
+    if topics:
+        return [f'{q} "{str(t).replace(chr(34), "").strip()[:100]}"'
+                for t in topics if str(t).strip() for q in base][:MAX_QUERIES]
+    return base
+
 def scan(topics=(),queries=(),mode="pr",hours=48,limit=20,pages=1,client=None,now=None,
-         source="auto",actors=(),seconds=20):
+         source="auto",actors=(),seconds=20,email_only=False):
     """Choose a working public source or explicit indexed search."""
     if source=="auto":
         source="search" if client is not None or (os.getenv("BSKY_IDENTIFIER") and os.getenv("BSKY_APP_PASSWORD")) else ("stream" if mode=="problem" else "feeds")
-    if source=="feeds": return public_feeds(topics,queries,mode,hours,limit,pages,actors,now)
-    if source=="stream": return public_stream(topics,queries,mode,hours,seconds,now)
-    if source!="search": raise ValueError("source must be auto, search, feeds or stream")
-    result=search_scan(topics,queries,mode,hours,limit,pages,client,now)
-    result["source"]="indexed_search"
-    result["coverage"]="AppView indexed search, subject to authentication, indexing and limits"
-    return result
+    if email_only and mode == "problem":
+        raise ValueError("email_only is restricted to public PR/editorial requests")
+    if email_only and not queries:
+        queries=email_search_queries(topics,source)
+        topics=()
+    if source=="feeds":
+        result=public_feeds(topics,queries,mode,hours,limit,pages,actors,now)
+    elif source=="stream":
+        result=public_stream(topics,queries,mode,hours,seconds,now,email_only=email_only)
+    elif source=="search":
+        result=search_scan(topics,queries,mode,hours,limit,pages,client,now)
+        result["source"]="indexed_search"
+        result["coverage"]="AppView indexed search, subject to authentication, indexing and limits"
+    else:
+        raise ValueError("source must be auto, search, feeds or stream")
+    return email_result(result) if email_only else result
 
 def apply_state(report, path):
     """Suppress repeats for one local monitoring configuration; atomic file update."""
@@ -344,16 +411,17 @@ def main():
     parser.add_argument("--source", choices=["auto","search","feeds","stream"])
     parser.add_argument("--actor", action="append", help="Public source handle or DID; repeat up to five times")
     parser.add_argument("--seconds", type=int, help="Live stream sample duration, 5–60 seconds")
+    parser.add_argument("--email-only", action="store_true", default=None, help="Only editorial requests explicitly inviting a reply to a printed email address")
     parser.add_argument("--demo", action="store_true")
     args = parser.parse_args()
     if args.demo:
         print(json.dumps(demo(), ensure_ascii=False, indent=2))
         return 0
     config = json.loads(args.config.read_text()) if args.config else {}
-    allowed = {"topics", "queries", "mode", "hours", "limit", "pages", "source", "actors", "seconds"}
+    allowed = {"topics", "queries", "mode", "hours", "limit", "pages", "source", "actors", "seconds", "email_only"}
     config = {k: v for k, v in config.items() if k in allowed}
     for key, value in {"topics": args.topic, "queries": args.query, "mode": args.mode,
-                       "hours": args.hours, "limit": args.limit, "pages": args.pages, "source": args.source, "actors": args.actor, "seconds": args.seconds}.items():
+                       "hours": args.hours, "limit": args.limit, "pages": args.pages, "source": args.source, "actors": args.actor, "seconds": args.seconds, "email_only": args.email_only}.items():
         if value is not None:
             config[key] = value
     # Passing a client is reserved for explicit indexed search; auto must choose public routes without credentials.

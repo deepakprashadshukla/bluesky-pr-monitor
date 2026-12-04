@@ -120,3 +120,18 @@ MIT licensed. Not affiliated with Bluesky.
 ## Live test evidence
 
 See [LIVE_VERIFICATION.md](LIVE_VERIFICATION.md) for the actual endpoint, CLI, MCP and deduplication tests and their limitations.
+
+## Email-only PR requests
+
+Use the free, deterministic filter when you want requests with an explicitly invited email response:
+
+```bash
+python monitor.py --email-only --query '#journorequest' --hours 72
+# Broader indexed search using your own authorised Bluesky account:
+python monitor.py --source search --email-only --topic "marketing" --hours 72
+```
+
+MCP example: call `search_opportunities` with `email_only: true`, `mode: "pr"`, and your topics or exact queries. `source: "feeds"` works without a login for configured sources; `source: "search"` may require your own credentials. The option also works on bounded live Jetstream samples. Use `"email_only": true` in a local config file to enable it for scheduled scans.
+
+The filter uses ordinary local pattern matching, not paid email discovery or an AI model. It only returns a syntactically valid, unambiguous email address printed alongside an editorial response invitation in a retrieved post. It does not collect profile emails, guess addresses, follow links to harvest contact information, check mailboxes, or send messages. It excludes common paid, closed, recruitment, and opt-out language. It may miss unusual wording, obfuscated addresses or addresses in a follow-up thread. Use the original post to verify the exact brief, date, permission, professional identity and appropriate reply route. A match does **not** prove deliverability or eligibility. If zero matches are returned with a successful transport status, no qualifying email invitations were found in that bounded scan.
+
