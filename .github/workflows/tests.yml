@@ -7,8 +7,28 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ['3.10', '3.13']
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
       - name: Run offline tests
-        run: python3 -m unittest discover -v
+        run: python -m unittest discover -v
+      - name: Build and verify package
+        run: |
+          python -m pip install build twine
+          python -m build
+          python -m twine check dist/*
+      - name: Verify installed CLI
+        run: |
+          python -m pip install dist/*.whl
+          cd /tmp
+          bluesky-pr-monitor --version
+          bluesky-pr-monitor --demo > bluesky-demo.json
+          python -c "import json; d=json.load(open('bluesky-demo.json')); assert d['demo'] and d['count']==1"
+          bluesky-pr-monitor --demo --format markdown

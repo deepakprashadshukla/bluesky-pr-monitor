@@ -94,6 +94,54 @@ class MonitorTests(unittest.TestCase):
     def test_email_only_not_for_problem_mode(self):
         with self.assertRaises(ValueError):
             scan(mode="problem",email_only=True)
+    def test_state_detects_edits_and_migrates(self):
+        import json
+        import tempfile
+        from pathlib import Path
+        from bluesky_pr_monitor.core import apply_state
+        row = {"uri":"at://did:plc:test/app.bsky.feed.post/one",
+               "text":"First synthetic wording","created_at":"2026-12-03T08:00:00Z"}
+        def report(text):
+            return {"posts":[{**row,"text":text}],"count":1}
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d)/"state.json"
+            a=report(row["text"])
+            apply_state(a,p,now=1000000)
+            self.assertEqual(a["count"],1)
+            b=report(row["text"])
+            apply_state(b,p,now=1000100)
+            self.assertEqual(b["count"],0)
+            c=report("Edited synthetic wording")
+            apply_state(c,p,now=1000200)
+            self.assertEqual(c["edited_posts"],1)
+            self.assertTrue(c["posts"][0]["changed_since_last_scan"])
+            self.assertNotIn("Edited synthetic wording",p.read_text())
+            p.write_text(json.dumps({row["uri"]:1000200}))
+            legacy=report(row["text"])
+            apply_state(legacy,p,now=1000300)
+            self.assertEqual(legacy["count"],0)
+            self.assertIsNotNone(json.loads(p.read_text())[row["uri"]]["fingerprint"])
+    def test_invalid_state_does_not_reset(self):
+        import tempfile
+        from pathlib import Path
+        from bluesky_pr_monitor.core import apply_state
+        with tempfile.TemporaryDirectory() as d:
+            p=Path(d)/"state.json"
+            p.write_text('{"bad": "invalid"}')
+            with self.assertRaises(ValueError):
+                apply_state({"posts":[],"count":0},p,now=1000000)
+            self.assertEqual(p.read_text(),'{"bad": "invalid"}')
+    def test_markdown_preserves_status_and_escapes_posts(self):
+        from bluesky_pr_monitor.core import format_markdown
+        r={"status":"partial","source":"public_feeds","count":1,"errors":[{"error":"HTTP 403"}],
+           "posts":[{"author":"example.invalid","url":"https://bsky.app/profile/example.invalid/post/abc",
+                     "created_at":"2026-12-03T08:00:00Z","text":"<script> [test] **text**"}]}
+        result=format_markdown(r)
+        self.assertIn("Status: partial",result)
+        self.assertIn("HTTP 403",result)
+        self.assertIn("[Original post](https://bsky.app/profile/example.invalid/post/abc)",result)
+        self.assertIn("&lt;script&gt;",result)
+        self.assertNotIn("<script>",result)
     def test_demo_is_synthetic(self):
         r = demo()
         self.assertTrue(r["demo"])

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.1 — development
+
+- Local Markdown review reports alongside default JSON.
+- Detect edited requests using hashed post content; migrate old state files without retaining post bodies.
+- Validate state/configuration and reject unknown keys instead of silently ignoring them.
+- Build, metadata check and installed CLI tests on Python 3.10 and 3.13.
+
 ## 0.1.0 — initial public release
 
 - Public feed discovery, configurable accounts and topics, explicit authenticated indexed search, and bounded Jetstream sampling.

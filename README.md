@@ -14,10 +14,10 @@ Read-only Bluesky discovery for developers, AI agents, PR teams and researchers.
 
 ## Install from GitHub
 
-Python 3.10+ and Git. The packaged version includes the MCP SDK; the original `python monitor.py` CLI still uses only the standard library unless you enable streaming.
+Python 3.10+ and Git. The commands below pin the tested GitHub v0.1.0 release; main contains the next development version. The packaged version includes the MCP SDK; the original `python monitor.py` CLI still uses only the standard library unless you enable streaming.
 
 ```bash
-python -m pip install "git+https://github.com/deepakprashadshukla/bluesky-pr-monitor.git"
+python -m pip install "git+https://github.com/deepakprashadshukla/bluesky-pr-monitor.git@v0.1.0"
 bluesky-pr-monitor --demo
 bluesky-pr-monitor --source feeds --query '#journorequest' --hours 48
 bluesky-pr-monitor --source feeds --query '#journorequest' --email-only --hours 72
@@ -26,12 +26,12 @@ bluesky-pr-monitor --source feeds --query '#journorequest' --email-only --hours 
 With uv installed:
 
 ```bash
-uvx --from "git+https://github.com/deepakprashadshukla/bluesky-pr-monitor.git" bluesky-pr-monitor --demo
+uvx --from "git+https://github.com/deepakprashadshukla/bluesky-pr-monitor.git@v0.1.0" bluesky-pr-monitor --demo
 ```
 
 The packaged MCP server can be launched as `bluesky-pr-monitor-mcp` or `bluesky-pr-monitor --mcp`. The package is not yet listed on PyPI or the official MCP Registry; use the GitHub installation source above.
 
-## Which source actually works?
+## Why this tool exists
 
 **No account required for the default PR mode.** Public AppView keyword search returned HTTP 403 in our live test. The default CLI now reads selected public PR source accounts through the official public feed API instead. For arbitrary topics beyond those accounts, use the public Jetstream live sample, or authenticate for indexed historical search.
 
@@ -104,7 +104,7 @@ Without credentials the CLI reports the restriction rather than trying to circum
 python monitor.py --config config.json --watch 30 --state .monitor-state.json
 ```
 
-Run this on your own computer or hosted machine. Each cycle emits a JSON report to stdout; repeated results are suppressed using the local state file. The state retains post IDs for seven days; use a separate state file for each unrelated monitoring configuration. Stop with Ctrl-C. No background process is started automatically.
+Run this on your own computer or hosted machine. Each cycle emits a JSON report to stdout; repeated results are suppressed using the local state file. The state retains post IDs for seven days; use a separate state file for each unrelated monitoring configuration and a single writer per state file. The development version on main additionally detects edited posts using content hashes. Stop with Ctrl-C. No background process is started automatically.
 
 Hosting and AI inference, if you opt into them, may cost money. The toolkit itself needs neither a paid API nor an AI model.
 
@@ -164,3 +164,7 @@ The filter uses ordinary local pattern matching, not paid email discovery or an 
 ## Maintainer
 
 [Deepak Prashad Shukla](https://github.com/deepakprashadshukla), founder of Pearl Lemon Group. Contributions are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md).
+
+## New in development (0.1.1)
+
+The main branch adds `--format markdown` for local, source-linked review reports; edited-request detection, hash-only state records and validation of configuration keys. JSON remains the default. To try the development version, clone main and use `python monitor.py --demo --format markdown`. These reports are unverified discovery results. Keep outputs private and do not publish raw contact information. The tagged v0.1.0 release remains the reproducible installation option until a later release is verified.

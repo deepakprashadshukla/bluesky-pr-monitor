@@ -2,6 +2,9 @@
 import argparse
 import datetime as dt
 import json
+import hashlib
+import math
+import tempfile
 import os
 import re
 import sys
@@ -368,20 +371,91 @@ def scan(topics=(),queries=(),mode="pr",hours=48,limit=20,pages=1,client=None,no
         raise ValueError("source must be auto, search, feeds or stream")
     return email_result(result) if email_only else result
 
-def apply_state(report, path):
-    """Suppress repeats for one local monitoring configuration; atomic file update."""
+def state_fingerprint(post):
+    """Distinguish an edited request from a repeated identical post."""
+    payload = json.dumps([post.get("text", ""), post.get("reply_email"), post.get("created_at")],
+                         ensure_ascii=False, separators=(",", ":"))
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
+def apply_state(report, path, now=None):
+    """Suppress repeats for a local single-writer configuration; retain edits.
+
+    The state stores only identifiers, timestamps and hashes, not post bodies.
+    Existing numeric v1 timestamps are accepted. Invalid state fails closed.
+    """
     path = Path(path)
-    now = iso_now().timestamp()
-    previous = json.loads(path.read_text()) if path.exists() else {}
-    kept = {k: v for k, v in previous.items() if isinstance(v, (int, float)) and v > now - 7 * 86400}
-    fresh = [p for p in report["posts"] if p["uri"] not in kept]
-    for p in report["posts"]:
-        kept[p["uri"]] = now
+    now = iso_now().timestamp() if now is None else now
+    previous = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    if not isinstance(previous, dict):
+        raise ValueError("Monitor state must contain a JSON object")
+    kept = {}
+    for uri, value in previous.items():
+        if isinstance(value, (int, float)) and not isinstance(value, bool):
+            value = {"seen_at": value, "fingerprint": None}
+        if (not isinstance(uri, str) or not isinstance(value, dict)
+                or not isinstance(value.get("seen_at"), (int, float))
+                or isinstance(value.get("seen_at"), bool)
+                or not math.isfinite(value["seen_at"])
+                or (value.get("fingerprint") is not None
+                    and not re.fullmatch(r"[a-f0-9]{64}", str(value["fingerprint"])))):
+            raise ValueError("Invalid monitor state entry; preserve file and inspect before continuing")
+        if value["seen_at"] > now - 7 * 86400:
+            kept[uri] = value
+    fresh, edited = [], 0
+    for post in report["posts"]:
+        uri = post["uri"]
+        fingerprint = state_fingerprint(post)
+        prior = kept.get(uri)
+        if prior is None:
+            fresh.append(post)
+        elif prior.get("fingerprint") not in (None, fingerprint):
+            fresh.append({**post, "changed_since_last_scan": True})
+            edited += 1
+        kept[uri] = {"seen_at": now, "fingerprint": fingerprint}
     report["previously_seen"] = len(report["posts"]) - len(fresh)
+    report["edited_posts"] = edited
     report["posts"], report["count"] = fresh, len(fresh)
-    tmp = path.with_name(path.name + ".tmp")
-    tmp.write_text(json.dumps(kept), encoding="utf-8")
-    os.replace(tmp, path)
+    temp_name = None
+    try:
+        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent,
+                                         prefix=path.name + ".", delete=False) as tmp:
+            temp_name = tmp.name
+            json.dump(kept, tmp, ensure_ascii=False)
+        os.replace(temp_name, path)
+        temp_name = None
+    finally:
+        if temp_name is not None:
+            Path(temp_name).unlink(missing_ok=True)
+
+
+def format_markdown(report):
+    """Local source-linked review report; treat source text as untrusted."""
+    def escape(value):
+        s = " ".join(str(value).split())
+        for a, b in (("&", "&amp;"), ("<", "&lt;"), (">", "&gt;")):
+            s = s.replace(a, b)
+        return re.sub(r"([\\\[\]\x60*_~|])", r"\\\1", s)
+    lines = ["# Bluesky scan", "", "Status: " + escape(report["status"]),
+             "Source: " + escape(report.get("source", "unknown")),
+             "Coverage: " + escape(report.get("coverage", "")),
+             "Matches: " + str(report["count"]), "",
+             "All results are unverified. Check the original request, current eligibility and reply route. No automatic outreach.", ""]
+    for error in report.get("errors", []):
+        lines.append("- Search error: " + escape(json.dumps(error, ensure_ascii=False)))
+    if report.get("errors"):
+        lines.append("")
+    for row in report.get("posts", []):
+        lines.append("## " + escape(row.get("author") or "Source"))
+        if row.get("url"):
+            lines.append("[Original post](" + row["url"] + ") — " + escape(row["created_at"]))
+        lines.append("")
+        lines.append(escape(row.get("text", "")))
+        if row.get("changed_since_last_scan"):
+            lines.append("Edited since previous scan; recheck eligibility.")
+        lines.append("")
+    return "\n".join(lines)
+
 
 def demo():
     now = iso_now()
@@ -399,7 +473,7 @@ def demo():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--version", action="version", version="bluesky-pr-monitor 0.1.0")
+    parser.add_argument("--version", action="version", version="bluesky-pr-monitor 0.1.1")
     parser.add_argument("--config", type=Path)
     parser.add_argument("--topic", action="append")
     parser.add_argument("--query", action="append")
@@ -413,14 +487,26 @@ def main():
     parser.add_argument("--actor", action="append", help="Public source handle or DID; repeat up to five times")
     parser.add_argument("--seconds", type=int, help="Live stream sample duration, 5–60 seconds")
     parser.add_argument("--email-only", action="store_true", default=None, help="Only editorial requests explicitly inviting a reply to a printed email address")
+    parser.add_argument("--format", choices=["json", "markdown"], default="json", help="Render a local review report")
     parser.add_argument("--demo", action="store_true")
     args = parser.parse_args()
     if args.demo:
-        print(json.dumps(demo(), ensure_ascii=False, indent=2))
+        report = demo()
+        print(format_markdown(report) if args.format == "markdown" else json.dumps(report, ensure_ascii=False, indent=2))
         return 0
-    config = json.loads(args.config.read_text()) if args.config else {}
-    allowed = {"topics", "queries", "mode", "hours", "limit", "pages", "source", "actors", "seconds", "email_only"}
-    config = {k: v for k, v in config.items() if k in allowed}
+    try:
+        config = json.loads(args.config.read_text(encoding="utf-8")) if args.config else {}
+        allowed = {"topics", "queries", "mode", "hours", "limit", "pages", "source", "actors", "seconds", "email_only"}
+        if not isinstance(config, dict):
+            raise ValueError("configuration must be a JSON object")
+        unknown = set(config) - allowed
+        if unknown:
+            raise ValueError("unknown configuration keys: " + ", ".join(sorted(unknown)))
+        for key in ("topics", "queries", "actors"):
+            if key in config and (not isinstance(config[key], list) or not all(isinstance(x, str) for x in config[key])):
+                raise ValueError(key + " must be a list of strings")
+    except (OSError, ValueError, TypeError) as exc:
+        parser.error(str(exc))
     for key, value in {"topics": args.topic, "queries": args.query, "mode": args.mode,
                        "hours": args.hours, "limit": args.limit, "pages": args.pages, "source": args.source, "actors": args.actor, "seconds": args.seconds, "email_only": args.email_only}.items():
         if value is not None:
@@ -433,12 +519,15 @@ def main():
             result = scan(client=client, **config)
             if state and result["posts"]:
                 apply_state(result, state)
-            print(json.dumps(result, ensure_ascii=False, indent=2 if not args.watch else None), flush=True)
+            print(format_markdown(result) if args.format == "markdown"
+                  else json.dumps(result, ensure_ascii=False, indent=2 if not args.watch else None), flush=True)
             if not args.watch:
                 return 1 if result["status"] == "failed" else 0
             time.sleep(args.watch * 60)
     except KeyboardInterrupt:
         return 0
+    except (OSError, ValueError, TypeError) as exc:
+        parser.error(str(exc))
 
 if __name__ == "__main__":
     raise SystemExit(main())
