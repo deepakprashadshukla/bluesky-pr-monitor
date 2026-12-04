@@ -44,3 +44,21 @@ jobs:
           docker run --rm --network none bluesky-pr-monitor:ci --demo > /tmp/container-demo.json
           python3 -c "import json; d=json.load(open('/tmp/container-demo.json')); assert d['demo'] and d['count']==1"
           test "$(docker inspect --format='{{.Config.User}}' bluesky-pr-monitor:ci)" = '10001:10001'
+      - name: Container MCP handshake
+        run: |
+          python3 -m pip install 'mcp>=1.20,<2'
+          python3 - <<'PY'
+          import asyncio
+          from mcp import ClientSession, StdioServerParameters
+          from mcp.client.stdio import stdio_client
+          async def main():
+              params=StdioServerParameters(command="docker", args=["run","--rm","-i","--network","none","bluesky-pr-monitor:ci"])
+              async with stdio_client(params) as (r,w):
+                  async with ClientSession(r,w) as s:
+                      await s.initialize()
+                      tools=await s.list_tools()
+                      assert [t.name for t in tools.tools]==["search_opportunities"]
+                      assert "email_only" in tools.tools[0].inputSchema["properties"]
+                      print("Container stdio initialization and tool discovery passed without network or credentials.")
+          asyncio.run(asyncio.wait_for(main(),timeout=30))
+          PY
