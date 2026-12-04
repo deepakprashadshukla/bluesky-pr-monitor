@@ -1,0 +1,12 @@
+.env
+.env.*
+!.env.example
+config.json
+.monitor-state.json
+*.state.json
+*.jsonl
+*.sqlite*
+results/
+.venv/
+__pycache__/
+*.pyc

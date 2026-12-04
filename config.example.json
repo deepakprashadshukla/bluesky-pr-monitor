@@ -1,0 +1,15 @@
+{
+  "mode": "pr",
+  "topics": [
+    "small business",
+    "marketing",
+    "interior design"
+  ],
+  "queries": [
+    "#journorequest",
+    "\"seeking podcast guests\""
+  ],
+  "hours": 48,
+  "limit": 20,
+  "pages": 1
+}

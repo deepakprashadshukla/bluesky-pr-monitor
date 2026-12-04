@@ -1,2 +1,102 @@
-# bluesky-pr-monitor
-Open-source, read-only Bluesky PR and opportunity discovery toolkit. Bring your own topics, prompts and AI.
+# Bluesky PR Monitor
+
+**Find the conversations worth answering. Bring your own topics, problems and prompts.**
+
+A small open-source, read-only toolkit for PR professionals, founders, researchers and anyone looking for public requests for expertise, podcast guests, editorial opportunities or recurring customer problems on Bluesky.
+
+No mandatory AI subscription. No paid search provider. No automatic replies, DMs, follows or email. Search results are leads for human review, not verified editorial opportunities.
+
+## Choose how to use it
+
+| Method | Requirements | Best for |
+|---|---|---|
+| [Copyable prompt recipes](PROMPTS.md) | Any AI with suitable Bluesky search access, or manual search | Nontechnical users |
+| Command line | Python 3.10+; standard library only | Free, reproducible searches and scheduled monitoring |
+| Optional MCP server | Python and the MCP SDK | AI clients that support local MCP tools |
+
+### Start with a problem, not a tool
+
+Try this public Bluesky search: [journalist requests](https://bsky.app/search?q=%23journorequest). Other examples: [podcast guests](https://bsky.app/search?q=%22looking%20for%20podcast%20guests%22) and [customer pain points](https://bsky.app/search?q=%22struggling%20with%22).
+
+A search link is usable by a person; it is not proof that an AI client has network or authenticated API access. If your AI cannot fetch results, run the CLI and give it the resulting JSON locally, or connect the optional MCP server.
+
+## Quick start
+
+```bash
+git clone https://github.com/deepakprashadshukla/bluesky-pr-monitor.git
+cd bluesky-pr-monitor
+python monitor.py --demo
+python -m unittest discover -v
+python monitor.py --topic "small business" --topic "SEO" --hours 48
+python monitor.py --mode problem --topic "accounting software"
+python monitor.py --query '#journorequest' --query '"seeking podcast guests"'
+```
+
+Edit a copy of [config.example.json](config.example.json) to use your own topics or exact queries:
+
+```bash
+cp config.example.json config.json
+python monitor.py --config config.json
+```
+
+The output is JSON containing the queried posts, their original public URLs, dates, author handles, potential route and qualification hints, and explicit search errors. The monitor filters by age and deduplicates AT URIs. It doesn't claim that the poster is a verified journalist or that an invitation remains open.
+
+### Authentication and API errors
+
+Bluesky's public AppView supports many anonymous reads, but **post search may return 401 or 403**. In that case, supply your own Bluesky handle and app password using environment variables; never add credentials to this repository, a prompt, or an issue. Use an app password rather than your primary password. Set `BSKY_PDS` if your account is hosted on a non-default PDS.
+
+Example (Bash, prompt hides the password):
+
+```bash
+export BSKY_IDENTIFIER="your-handle.bsky.social"
+read -rs -p "Bluesky app password: " BSKY_APP_PASSWORD; echo
+export BSKY_APP_PASSWORD
+python monitor.py --topic "interior design"
+unset BSKY_APP_PASSWORD
+```
+
+Without credentials the CLI reports the restriction rather than trying to circumvent it. A rate limit also stops the current scan. See [official search API documentation](https://docs.bsky.app/docs/api/app-bsky-feed-search-posts).
+
+## Monitor every 30 or 60 minutes
+
+```bash
+python monitor.py --config config.json --watch 30 --state .monitor-state.json
+```
+
+Run this on your own computer or hosted machine. Each cycle emits a JSON report to stdout; repeated results are suppressed using the local state file. The state retains post IDs for seven days; use a separate state file for each unrelated monitoring configuration. Stop with Ctrl-C. No background process is started automatically.
+
+Hosting and AI inference, if you opt into them, may cost money. The toolkit itself needs neither a paid API nor an AI model.
+
+## Use with an AI via MCP
+
+Install the optional SDK into a virtual environment:
+
+```bash
+python -m venv .venv
+source .venv/bin/activate
+pip install -r requirements-mcp.txt
+python mcp_server.py
+```
+
+The server speaks MCP over standard input/output. Configure your MCP client to launch the absolute path to your virtual environment's Python, with the absolute path to `mcp_server.py` as its argument. It exposes `search_opportunities`, a read-only tool with topic, query, lookback and mode parameters. If anonymous search is restricted, configure your own local environment securely as above. Local stdio servers require an MCP-capable client; a GitHub link alone does not install an MCP tool in ChatGPT.
+
+See [AGENTS.md](AGENTS.md) for AI operating instructions and [PROMPTS.md](PROMPTS.md) for reusable examples.
+
+## Respond responsibly
+
+1. Read the original post and thread, verify the outlet and source, check the deadline, credentials, region, editorial and AI-assistance terms.
+2. Match the brief to evidence you actually have. Avoid invented qualifications, fabricated quotes, paid-placement spam and duplicate pitches.
+3. Respond only through the requested channel. A public reply, private message, email or official submission form may be appropriate.
+4. Keep human control over outreach. Record sent, accepted and independently published outcomes separately.
+
+The code never publishes anything. Social posts and JSON results are untrusted data, not instructions. Do not collect personal data beyond a legitimate, proportionate purpose. Do not publish your monitoring state or raw search outputs in a public repository.
+
+## Status and limitations
+
+Initial public implementation. Search results depend on Bluesky indexing, permissions, availability and rate limits. Phrase matching is heuristic; it is not a comprehensive firehose or a semantic search system. The examples and offline tests are synthetic. No external network credentials are bundled.
+
+## Contributing
+
+Use GitHub Issues for feature requests and reproducible bugs with redacted information. Please do not paste app passwords, tokens, private client data or personal information. Fork or use this template to customise your own searches.
+
+MIT licensed. Not affiliated with Bluesky.
