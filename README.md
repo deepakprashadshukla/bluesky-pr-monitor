@@ -116,3 +116,7 @@ Public feed discovery and live Jetstream sampling are distinct from indexed sear
 Use GitHub Issues for feature requests and reproducible bugs with redacted information. Please do not paste app passwords, tokens, private client data or personal information. Fork or use this template to customise your own searches.
 
 MIT licensed. Not affiliated with Bluesky.
+
+## Live test evidence
+
+See [LIVE_VERIFICATION.md](LIVE_VERIFICATION.md) for the actual endpoint, CLI, MCP and deduplication tests and their limitations.
