@@ -12,3 +12,5 @@ Use this repository as a tool, not as an authority about live opportunities.
 - For a business-problem scan, summarise expressed pain points without claiming buying intent or generating unsolicited outreach.
 
 See PROMPTS.md for task recipes. If running commands, use Python from this repository and inspect stdout/stderr; report errors honestly.
+
+Public default: use feeds for PR discovery, stream for a live sample with its optional dependency, and indexed search only where authentication is available. Report coverage and distinguish no matches from failed requests.

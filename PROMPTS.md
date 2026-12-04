@@ -30,3 +30,7 @@ Use with a compatible AI that can query Bluesky, or give the AI the JSON output 
 - [Looking for expert comment](https://bsky.app/search?q=%22looking%20for%20expert%20comment%22)
 
 Copy any link and change its query to your own terms. Search syntax and result completeness vary by provider.
+
+## Choosing a working source
+
+Public feed mode needs no account but is limited to selected source accounts. Jetstream provides a bounded live sample for arbitrary topics; it does not search the previous 48 hours. Use authenticated indexed search for historical network-wide queries. Always report the actual source and coverage.

@@ -146,7 +146,7 @@ def normalize(post, query, cutoff, now, mode):
             "author": handle, "created_at": created.isoformat(), "query": query, "text": text,
             "kind": kind, "route_hint": route, "review_status": "unverified"}
 
-def scan(topics=(), queries=(), mode="pr", hours=48, limit=20, pages=1, client=None, now=None):
+def search_scan(topics=(), queries=(), mode="pr", hours=48, limit=20, pages=1, client=None, now=None):
     now = now or iso_now()
     hours = min(168, max(1, int(hours)))
     limit = min(50, max(1, int(limit)))
@@ -184,6 +184,122 @@ def scan(topics=(), queries=(), mode="pr", hours=48, limit=20, pages=1, client=N
     rows = sorted(found.values(), key=lambda r: r["created_at"], reverse=True)
     return {"scanned_at": now.isoformat(), "mode": mode, "status": "partial" if errors and rows else "failed" if errors else "ok",
             "queries": requested, "executed": stats, "errors": errors, "count": len(rows), "posts": rows}
+
+
+DEFAULT_ACTORS = ("thesourceradar.bsky.social", "mediamatchmaker.bsky.social", "pitchandshoutpr.bsky.social")
+JETSTREAM = "wss://jetstream2.us-east.bsky.network/subscribe"
+
+def matches_query(text, query):
+    """Simple local AND matching of quoted phrases and words; not AppView syntax."""
+    terms = [a or b for a,b in re.findall(r'"([^"]+)"|(\S+)', query.casefold())]
+    return bool(terms) and all(t in text.casefold() for t in terms)
+
+def public_report(now, mode, source, requested, found, stats, errors, **extra):
+    rows = sorted(found.values(), key=lambda p:p["created_at"], reverse=True)
+    return {"scanned_at":now.isoformat(), "mode":mode, "source":source,
+            "status":"partial" if errors and any(not s.get("error") for s in stats) else "failed" if errors else "ok",
+            "queries":requested, "executed":stats, "errors":errors, "count":len(rows), "posts":rows, **extra}
+
+def public_feeds(topics=(), queries=(), mode="pr", hours=48, limit=20, pages=1,
+                 actors=(), now=None):
+    """Read recent posts from verified public source accounts; no login."""
+    now = now or iso_now()
+    cutoff = now - dt.timedelta(hours=min(168,max(1,int(hours))))
+    limit, pages = min(50,max(1,int(limit))), min(2,max(1,int(pages)))
+    requested = build_queries(topics,queries,mode)
+    sources = list(dict.fromkeys(str(a).strip() for a in (actors or DEFAULT_ACTORS) if str(a).strip()))[:5]
+    found,stats,errors = {},[],[]
+    for actor in sources:
+        count, own, cursor = 0,0,None
+        try:
+            profile = request(PUBLIC,"/xrpc/app.bsky.actor.getProfile",{"actor":actor})
+            did = profile.get("did")
+            if not isinstance(did,str) or not did.startswith("did:") or (actor.startswith("did:") and did!=actor) or (not actor.startswith("did:") and str(profile.get("handle","")).casefold()!=actor.casefold()):
+                raise SearchError("source_identity_mismatch")
+            for _ in range(pages):
+                params = {"actor":did,"limit":limit,"filter":"posts_no_replies"}
+                if cursor: params["cursor"]=cursor
+                response = request(PUBLIC,"/xrpc/app.bsky.feed.getAuthorFeed",params)
+                for item in response.get("feed",[])[:limit]:
+                    post = item.get("post") or {}
+                    count += 1
+                    if (post.get("author") or {}).get("did") != did: continue
+                    own += 1
+                    text = str((post.get("record") or {}).get("text") or "")
+                    hit = next((q for q in requested if matches_query(text,q)),None)
+                    if hit:
+                        row=normalize(post,hit,cutoff,now,mode)
+                        if row: found.setdefault(row["uri"],row)
+                cursor=response.get("cursor")
+                if not cursor: break
+            stats.append({"actor":actor,"returned":count,"source_posts":own,"more":bool(cursor)})
+        except SearchError as e:
+            errors.append({"actor":actor,"error":str(e)})
+            stats.append({"actor":actor,"returned":count,"source_posts":own,"error":str(e)})
+            if e.status in (401,403,429): break
+    return public_report(now,mode,"public_feeds",requested,found,stats,errors,
+                         coverage="recent posts from selected source accounts only; not network-wide search")
+
+def public_stream(topics=(), queries=(), mode="pr", hours=48, seconds=20, now=None):
+    """Bounded public Jetstream live sample, not a historical search."""
+    now=now or iso_now()
+    requested=build_queries(topics,queries,mode)
+    seconds=min(60,max(5,int(seconds)))
+    try:
+        from websockets.sync.client import connect
+    except ImportError:
+        return public_report(now,mode,"public_stream",requested,{},[],
+          [{"error":"Install optional stream dependency: pip install -r requirements-stream.txt"}],
+          coverage="no connection; live sample only")
+    found,stats,errors={},[],[]
+    events=0
+    url=JETSTREAM+"?"+urllib.parse.urlencode({"wantedCollections":"app.bsky.feed.post"})
+    end=time.monotonic()+seconds
+    cutoff=now-dt.timedelta(minutes=5)
+    try:
+        with connect(url,open_timeout=10,close_timeout=2,max_size=1000000) as ws:
+            while events<3000 and time.monotonic()<end:
+                try: raw=ws.recv(timeout=max(0.1,min(3,end-time.monotonic())))
+                except TimeoutError: continue
+                try: msg=json.loads(raw)
+                except (ValueError,TypeError): continue
+                commit=msg.get("commit") or {}
+                did=msg.get("did")
+                rkey=commit.get("rkey")
+                if msg.get("kind")!="commit" or commit.get("collection")!="app.bsky.feed.post" or not isinstance(did,str) or not isinstance(rkey,str): continue
+                events+=1
+                uri="at://"+did+"/app.bsky.feed.post/"+rkey
+                if commit.get("operation")=="delete":
+                    found.pop(uri,None)
+                    continue
+                record=commit.get("record") or {}
+                text=str(record.get("text") or "")
+                hit=next((q for q in requested if matches_query(text,q)),None)
+                if not hit:
+                    found.pop(uri,None)
+                    continue
+                p={"uri":uri,"author":{"did":did,"handle":did},"record":record}
+                row=normalize(p,hit,cutoff,iso_now(),mode)
+                if row and len(found)<100: found[uri]=row
+        stats.append({"stream":"Jetstream","events":events,"seconds_limit":seconds})
+    except Exception as e:
+        errors.append({"error":"stream_connection_or_read_failed","type":type(e).__name__})
+        stats.append({"stream":"Jetstream","events":events,"error":errors[-1]["error"]})
+    return public_report(now,mode,"public_stream",requested,found,stats,errors,
+                         coverage="bounded live sample, not historical search; verify original posts and moderation",events_seen=events)
+
+def scan(topics=(),queries=(),mode="pr",hours=48,limit=20,pages=1,client=None,now=None,
+         source="auto",actors=(),seconds=20):
+    """Choose a working public source or explicit indexed search."""
+    if source=="auto":
+        source="search" if client is not None or (os.getenv("BSKY_IDENTIFIER") and os.getenv("BSKY_APP_PASSWORD")) else ("stream" if mode=="problem" else "feeds")
+    if source=="feeds": return public_feeds(topics,queries,mode,hours,limit,pages,actors,now)
+    if source=="stream": return public_stream(topics,queries,mode,hours,seconds,now)
+    if source!="search": raise ValueError("source must be auto, search, feeds or stream")
+    result=search_scan(topics,queries,mode,hours,limit,pages,client,now)
+    result["source"]="indexed_search"
+    result["coverage"]="AppView indexed search, subject to authentication, indexing and limits"
+    return result
 
 def apply_state(report, path):
     """Suppress repeats for one local monitoring configuration; atomic file update."""
@@ -225,19 +341,23 @@ def main():
     parser.add_argument("--pages", type=int)
     parser.add_argument("--watch", type=int, choices=[30, 60])
     parser.add_argument("--state", type=Path)
+    parser.add_argument("--source", choices=["auto","search","feeds","stream"])
+    parser.add_argument("--actor", action="append", help="Public source handle or DID; repeat up to five times")
+    parser.add_argument("--seconds", type=int, help="Live stream sample duration, 5–60 seconds")
     parser.add_argument("--demo", action="store_true")
     args = parser.parse_args()
     if args.demo:
         print(json.dumps(demo(), ensure_ascii=False, indent=2))
         return 0
     config = json.loads(args.config.read_text()) if args.config else {}
-    allowed = {"topics", "queries", "mode", "hours", "limit", "pages"}
+    allowed = {"topics", "queries", "mode", "hours", "limit", "pages", "source", "actors", "seconds"}
     config = {k: v for k, v in config.items() if k in allowed}
     for key, value in {"topics": args.topic, "queries": args.query, "mode": args.mode,
-                       "hours": args.hours, "limit": args.limit, "pages": args.pages}.items():
+                       "hours": args.hours, "limit": args.limit, "pages": args.pages, "source": args.source, "actors": args.actor, "seconds": args.seconds}.items():
         if value is not None:
             config[key] = value
-    client = Client()
+    # Passing a client is reserved for explicit indexed search; auto must choose public routes without credentials.
+    client = Client() if config.get("source")=="search" or (config.get("source","auto")=="auto" and os.getenv("BSKY_IDENTIFIER") and os.getenv("BSKY_APP_PASSWORD")) else None
     state = args.state or (Path(".monitor-state.json") if args.watch else None)
     try:
         while True:

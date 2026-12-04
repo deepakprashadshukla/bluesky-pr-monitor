@@ -1,7 +1,7 @@
 import datetime as dt
 import unittest
 from unittest.mock import patch
-from monitor import Client, SearchError, build_queries, scan, demo, UTC
+from monitor import Client, SearchError, build_queries, scan, demo, UTC, matches_query, public_feeds
 
 NOW = dt.datetime(2026, 12, 4, 7, 0, tzinfo=UTC)
 
@@ -38,6 +38,19 @@ class MonitorTests(unittest.TestCase):
             self.assertEqual(c.search({"q":"test"}), {"posts":[]})
             self.assertEqual(req.call_count, 3)
             self.assertTrue(req.call_args.kwargs["proxy"])
+    def test_literal_query_match(self):
+        self.assertTrue(matches_query("#JournoRequest about small business", '#journorequest "small business"'))
+        self.assertFalse(matches_query("Small business article", '#journorequest "small business"'))
+    def test_public_feed_filters_author_and_age(self):
+        unrelated = post("unrelated", 1)
+        unrelated["author"]["did"] = "did:plc:other"
+        responses = [{"did":"did:plc:example","handle":"example.invalid"},
+                     {"feed":[{"post":post("fresh",2)},{"post":post("stale",72)},{"post":unrelated}]}]
+        with patch("monitor.request",side_effect=responses):
+            r=public_feeds(queries=["#journorequest"],actors=["example.invalid"],now=NOW)
+        self.assertEqual(r["source"],"public_feeds")
+        self.assertEqual(r["count"],1)
+        self.assertEqual(r["executed"][0]["source_posts"],2)
     def test_demo_is_synthetic(self):
         r = demo()
         self.assertTrue(r["demo"])

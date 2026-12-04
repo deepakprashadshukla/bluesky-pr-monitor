@@ -11,5 +11,12 @@
   ],
   "hours": 48,
   "limit": 20,
-  "pages": 1
+  "pages": 1,
+  "source": "feeds",
+  "actors": [
+    "thesourceradar.bsky.social",
+    "mediamatchmaker.bsky.social",
+    "pitchandshoutpr.bsky.social"
+  ],
+  "seconds": 20
 }

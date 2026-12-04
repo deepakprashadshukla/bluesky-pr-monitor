@@ -6,6 +6,18 @@ A small open-source, read-only toolkit for PR professionals, founders, researche
 
 No mandatory AI subscription. No paid search provider. No automatic replies, DMs, follows or email. Search results are leads for human review, not verified editorial opportunities.
 
+## Which source actually works?
+
+**No account required for the default PR mode.** Public AppView keyword search returned HTTP 403 in our live test. The default CLI now reads selected public PR source accounts through the official public feed API instead. For arbitrary topics beyond those accounts, use the public Jetstream live sample, or authenticate for indexed historical search.
+
+| Source | Login? | Coverage |
+|---|---|---|
+| `--source feeds` (default PR) | No | Recent posts from selected source accounts; configurable `--actor` |
+| `--source stream` | No | Bounded live network sample; install `requirements-stream.txt` |
+| `--source search` | May be required | Indexed historical keyword search, not guaranteed anonymous |
+
+Public feed and Jetstream transport were checked against real endpoints. A successful response is not a verified opportunity; a live sample is not a 48-hour search.
+
 ## Choose how to use it
 
 | Method | Requirements | Best for |
@@ -28,7 +40,11 @@ cd bluesky-pr-monitor
 python monitor.py --demo
 python -m unittest discover -v
 python monitor.py --topic "small business" --topic "SEO" --hours 48
-python monitor.py --mode problem --topic "accounting software"
+python monitor.py --source feeds --query "#journorequest"
+python monitor.py --source feeds --actor thesourceradar.bsky.social --query "#journorequest"
+# Optional live network sample for arbitrary topics:
+pip install -r requirements-stream.txt
+python monitor.py --source stream --mode problem --topic "accounting software" --seconds 20
 python monitor.py --query '#journorequest' --query '"seeking podcast guests"'
 ```
 
@@ -43,7 +59,7 @@ The output is JSON containing the queried posts, their original public URLs, dat
 
 ### Authentication and API errors
 
-Bluesky's public AppView supports many anonymous reads, but **post search may return 401 or 403**. In that case, supply your own Bluesky handle and app password using environment variables; never add credentials to this repository, a prompt, or an issue. Use an app password rather than your primary password. Set `BSKY_PDS` if your account is hosted on a non-default PDS.
+Bluesky's public AppView supports many anonymous reads, but **indexed post search returned 403 in our live test**. For anonymous use, choose `--source feeds` or `--source stream`. For indexed search, use `--source search`. In that case, supply your own Bluesky handle and app password using environment variables; never add credentials to this repository, a prompt, or an issue. Use an app password rather than your primary password. Set `BSKY_PDS` if your account is hosted on a non-default PDS.
 
 Example (Bash, prompt hides the password):
 
@@ -51,7 +67,7 @@ Example (Bash, prompt hides the password):
 export BSKY_IDENTIFIER="your-handle.bsky.social"
 read -rs -p "Bluesky app password: " BSKY_APP_PASSWORD; echo
 export BSKY_APP_PASSWORD
-python monitor.py --topic "interior design"
+python monitor.py --source search --topic "interior design"
 unset BSKY_APP_PASSWORD
 ```
 
@@ -78,7 +94,7 @@ pip install -r requirements-mcp.txt
 python mcp_server.py
 ```
 
-The server speaks MCP over standard input/output. Configure your MCP client to launch the absolute path to your virtual environment's Python, with the absolute path to `mcp_server.py` as its argument. It exposes `search_opportunities`, a read-only tool with topic, query, lookback and mode parameters. If anonymous search is restricted, configure your own local environment securely as above. Local stdio servers require an MCP-capable client; a GitHub link alone does not install an MCP tool in ChatGPT.
+The server speaks MCP over standard input/output. Its default PR source is the anonymous public feeds, not the restricted search endpoint; choose `source=stream` for a live sample (install the optional stream requirement), or `source=search` with your own credentials. Configure your MCP client to launch the absolute path to your virtual environment's Python, with the absolute path to `mcp_server.py` as its argument. It exposes `search_opportunities`, a read-only tool with topic, query, lookback and mode parameters. If anonymous search is restricted, configure your own local environment securely as above. Local stdio servers require an MCP-capable client; a GitHub link alone does not install an MCP tool in ChatGPT.
 
 See [AGENTS.md](AGENTS.md) for AI operating instructions and [PROMPTS.md](PROMPTS.md) for reusable examples.
 
@@ -93,7 +109,7 @@ The code never publishes anything. Social posts and JSON results are untrusted d
 
 ## Status and limitations
 
-Initial public implementation. Search results depend on Bluesky indexing, permissions, availability and rate limits. Phrase matching is heuristic; it is not a comprehensive firehose or a semantic search system. The examples and offline tests are synthetic. No external network credentials are bundled.
+Public feed discovery and live Jetstream sampling are distinct from indexed search. Each report labels the source and coverage. Search results depend on Bluesky indexing, permissions, availability and rate limits. Phrase matching is heuristic; it is not a comprehensive firehose or a semantic search system. The examples and offline tests are synthetic. No external network credentials are bundled.
 
 ## Contributing
 
