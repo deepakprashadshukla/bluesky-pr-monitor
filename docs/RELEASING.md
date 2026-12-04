@@ -10,3 +10,7 @@ The GitHub repository is the canonical source. The [example registry manifest](r
 6. Submit the real working install route to relevant directories; do not claim approval before it exists.
 
 See [official requirements](https://github.com/modelcontextprotocol/registry/blob/main/docs/reference/server-json/official-registry-requirements.md).
+
+## Directory indexing
+
+The root `glama.json` identifies the public repository maintainer; the Dockerfile provides a non-root stdio installation. Submit through Glama's documented Add MCP Server flow and verify the actual listing before adding a directory badge or submitting to lists that require it. The manifest is not a listing receipt.

@@ -31,6 +31,19 @@ uvx --from "git+https://github.com/deepakprashadshukla/bluesky-pr-monitor.git@v0
 
 The packaged MCP server can be launched as `bluesky-pr-monitor-mcp` or `bluesky-pr-monitor --mcp`. The package is not yet listed on PyPI or the official MCP Registry; use the GitHub installation source above.
 
+## Container and directory integration
+
+The repository includes a non-root container build for local stdio MCP clients and a Glama maintainer manifest. These files prepare the project for directory indexing; they do **not** imply that Glama has approved or listed it.
+
+```bash
+git clone https://github.com/deepakprashadshukla/bluesky-pr-monitor.git
+cd bluesky-pr-monitor
+docker build -t bluesky-pr-monitor:local .
+docker run --rm --network none bluesky-pr-monitor:local --demo
+```
+
+To start the stdio server, use `docker run --rm -i bluesky-pr-monitor:local`. Only public feeds are needed for the default discovery route; the container is not a hosted HTTP MCP service. No account credentials or private monitoring state are bundled. Do not mount credentials or private data unless you explicitly intend to use an authorised account.
+
 ## Why this tool exists
 
 **No account required for the default PR mode.** Public AppView keyword search returned HTTP 403 in our live test. The default CLI now reads selected public PR source accounts through the official public feed API instead. For arbitrary topics beyond those accounts, use the public Jetstream live sample, or authenticate for indexed historical search.

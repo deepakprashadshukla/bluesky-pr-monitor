@@ -32,3 +32,15 @@ jobs:
           bluesky-pr-monitor --demo > bluesky-demo.json
           python -c "import json; d=json.load(open('bluesky-demo.json')); assert d['demo'] and d['count']==1"
           bluesky-pr-monitor --demo --format markdown
+  container:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and verify container
+        run: |
+          docker build --tag bluesky-pr-monitor:ci .
+          docker run --rm --network none bluesky-pr-monitor:ci --version
+          docker run --rm --network none bluesky-pr-monitor:ci --demo > /tmp/container-demo.json
+          python3 -c "import json; d=json.load(open('/tmp/container-demo.json')); assert d['demo'] and d['count']==1"
+          test "$(docker inspect --format='{{.Config.User}}' bluesky-pr-monitor:ci)" = '10001:10001'
