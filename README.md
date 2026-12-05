@@ -18,7 +18,7 @@ Python 3.10+ and Git. The commands below pin the GitHub [v0.1.1 alpha release](h
 
 ```bash
 python -m pip install "git+https://github.com/deepakprashadshukla/bluesky-pr-monitor.git@v0.1.1"
-bluesky-pr-monitor --demo
+bluesky-pr-monitor --demo --format markdown
 bluesky-pr-monitor --source feeds --query '#journorequest' --hours 48
 bluesky-pr-monitor --source feeds --query '#journorequest' --email-only --hours 72
 ```
@@ -33,7 +33,9 @@ The packaged MCP server can be launched as `bluesky-pr-monitor-mcp` or `bluesky-
 
 ## Container and directory integration
 
-The repository includes a non-root container build for local stdio MCP clients and a Glama maintainer manifest. These files prepare the project for directory indexing; they do **not** imply that Glama has approved or listed it.
+The monitor is listed in the [Glama MCP directory](https://glama.ai/mcp/servers/deepakprashadshukla/bluesky-pr-monitor) and was [accepted into Awesome MCP Servers](https://github.com/AIAnytime/Awesome-MCP-Servers/pull/886) on 4 December 2026. These are discovery listings, not certification or proof of a hosted remote endpoint.
+
+The repository also includes a non-root container build for local stdio MCP clients and a Glama maintainer manifest.
 
 ```bash
 git clone https://github.com/deepakprashadshukla/bluesky-pr-monitor.git
