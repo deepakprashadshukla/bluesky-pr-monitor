@@ -30,9 +30,11 @@ bluesky-pr-monitor --demo --format markdown
 # Bluesky scan
 
 Status: ok
-Source: indexed_search
+Source: indexed\_search
 Coverage: AppView indexed search, subject to authentication, indexing and limits
 Matches: 1
+
+All results are unverified. Check the original request, current eligibility and reply route. No automatic outreach.
 
 ## example.invalid
 
