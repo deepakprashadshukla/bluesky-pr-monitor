@@ -14,22 +14,78 @@ Read-only Bluesky discovery for developers, AI agents, PR teams and researchers.
 
 ## Install from GitHub
 
-Python 3.10+ and Git. The commands below pin the GitHub [v0.1.1 alpha release](https://github.com/deepakprashadshukla/bluesky-pr-monitor/releases/tag/v0.1.1), verified by the package and regression CI workflow. The packaged version includes the MCP SDK; the original `python monitor.py` CLI still uses only the standard library unless you enable streaming.
+Python 3.10+ and Git. Start with the pinned [v0.1.1 alpha release](https://github.com/deepakprashadshukla/bluesky-pr-monitor/releases/tag/v0.1.1). Its installed CLI passed the [release CI checks on Python 3.10 and 3.13](https://github.com/deepakprashadshukla/bluesky-pr-monitor/actions/runs/47321699486). Installation needs network access to GitHub and package dependencies, but the demo itself needs no Bluesky account, API key or network request.
 
 ```bash
+python -m venv .venv
+source .venv/bin/activate  # Windows PowerShell: .venv\Scripts\Activate.ps1
 python -m pip install "git+https://github.com/deepakprashadshukla/bluesky-pr-monitor.git@v0.1.1"
+bluesky-pr-monitor --version
 bluesky-pr-monitor --demo --format markdown
-bluesky-pr-monitor --source feeds --query '#journorequest' --hours 48
-bluesky-pr-monitor --source feeds --query '#journorequest' --email-only --hours 72
 ```
 
-With uv installed:
+**What success looks like:** the version command prints `bluesky-pr-monitor 0.1.1`. The Markdown demo contains the following lines (excerpt, with the synthetic fixture text):
+
+```text
+# Bluesky scan
+
+Status: ok
+Source: indexed_search
+Coverage: AppView indexed search, subject to authentication, indexing and limits
+Matches: 1
+
+## example.invalid
+
+Synthetic demo: #journorequest looking for small-business experts
+```
+
+Despite the indexed-search label, the demo substitutes a local fake client; it performs no live search. There is deliberately no original-post link. To verify the synthetic flag in a machine-readable report:
+
+```bash
+bluesky-pr-monitor --demo > demo.json
+python -c "import json; d=json.load(open('demo.json')); assert d['demo'] and d['count']==1; print('Offline demo OK')"
+```
+
+With uv installed, the same offline demo can run without managing a virtual environment yourself:
 
 ```bash
 uvx --from "git+https://github.com/deepakprashadshukla/bluesky-pr-monitor.git@v0.1.1" bluesky-pr-monitor --demo
 ```
 
 The packaged MCP server can be launched as `bluesky-pr-monitor-mcp` or `bluesky-pr-monitor --mcp`. The package is not yet listed on PyPI or the official MCP Registry; use the GitHub installation source above.
+
+### Choose a real scan
+
+Once the offline demo works, select the source explicitly. These commands do not post or send anything.
+
+```bash
+# Public PR source accounts: no login required.
+bluesky-pr-monitor --source feeds --query '#journorequest' --hours 48
+# Only explicit email reply invitations in those retrieved posts.
+bluesky-pr-monitor --source feeds --query '#journorequest' --email-only --hours 72
+# For a brief live sample of a different topic, install the optional stream extra.
+python -m pip install "bluesky-pr-monitor[stream] @ git+https://github.com/deepakprashadshukla/bluesky-pr-monitor.git@v0.1.1"
+bluesky-pr-monitor --source stream --mode problem --topic "accounting software" --seconds 20
+```
+
+Feeds examine recent posts from up to five selected accounts, not every post on Bluesky. Stream samples new events for 5–60 seconds; it does not search the previous 48 hours. Historical indexed keyword search may need an authorised Bluesky account; see [authentication and API errors](#authentication-and-api-errors).
+
+### Interpret your first scan
+
+JSON is the default output and carries the most diagnostic detail. Inspect `status`, `source`, `coverage`, `errors`, `executed` and `count` together before deciding what the result means.
+
+| Result | What to do |
+|---|---|
+| `ok`, positive count | Open each original post and check current eligibility. A match is not a qualified lead. |
+| `ok`, zero feed matches | No matching posts in the accounts and pages checked. Inspect `executed`; try a relevant source account or a less restrictive query. |
+| `ok`, zero stream matches | Check `events_seen`. With events received, none matched; with zero events, there is insufficient sample evidence. |
+| `partial` | Review the errors and successful sources separately. The output is incomplete even when the process exits successfully. |
+| `failed` | Do not interpret zero as absence of opportunities. Inspect the error; fix the relevant dependency, connectivity or authorised access issue. |
+| `email_only: true`, zero matches | Compare `before_email_filter` to `count`. The scan may have found posts, but no unambiguous explicit email invitations. |
+
+In v0.1.1 a one-shot scan exits 1 on `failed`, 0 on `ok` or `partial`; invalid CLI/configuration arguments exit 2. A successful process exit does not by itself establish complete coverage.
+
+**Troubleshooting:** if the executable is not found after installation, activate the environment used for pip and try the version command again. If the optional stream dependency is missing, install the extra shown above. If indexed search returns 401/403, switch to an appropriate public source or use your own authorised app password as documented below; do not bypass restrictions. On 429, stop the scan and respect the service's rate limit. See [live verification](LIVE_VERIFICATION.md) for dated transport tests and their limitations.
 
 ## Container and directory integration
 
